@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>StockT 股票工作台</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <div class="brand">
+          <div>
+            <strong>StockT</strong>
+            <span>股票数据工作台</span>
+          </div>
+          <button class="icon-button" id="refreshButton" aria-label="刷新行情" title="刷新行情">↻</button>
+        </div>
+
+        <label class="search-box">
+          <span>搜索股票</span>
+          <input id="stockSearch" type="search" placeholder="600519 / 600519.SH / 腾讯 / 0700.HK" />
+          <small id="searchStatus">未输入时显示本地关注池；输入后优先搜索 API</small>
+        </label>
+
+        <section class="group-manager" aria-label="股票分组管理">
+          <div class="section-title compact-title">
+            <h2>我的分组</h2>
+            <span id="groupHint">当前：全部股票</span>
+          </div>
+          <div class="group-tabs" id="groupTabs" aria-label="分组筛选"></div>
+          <form class="group-form" id="groupForm">
+            <input id="groupNameInput" type="text" maxlength="12" placeholder="新建分组" />
+            <button type="submit" aria-label="添加分组" title="添加分组">＋</button>
+          </form>
+          <label class="group-select-label">
+            <span>加入到</span>
+            <select id="targetGroupSelect"></select>
+          </label>
+        </section>
+
+        <div class="filter-tabs" aria-label="市场筛选">
+          <button class="active" data-market="all">全部</button>
+          <button data-market="US">美股</button>
+          <button data-market="CN">A 股</button>
+          <button data-market="HK">港股</button>
+        </div>
+
+        <div class="stock-list" id="stockList" aria-label="股票列表"></div>
+      </aside>
+
+      <main class="workspace">
+        <header class="topbar">
+          <div>
+            <p class="eyebrow" id="marketLabel">US · NASDAQ</p>
+            <h1 id="stockTitle">Apple Inc.</h1>
+          </div>
+          <div class="quote-strip">
+            <div>
+              <span>最新价</span>
+              <strong id="lastPrice">$0.00</strong>
+            </div>
+            <div>
+              <span>涨跌幅</span>
+              <strong id="changeValue">0.00%</strong>
+            </div>
+            <div>
+              <span>成交量</span>
+              <strong id="volumeValue">0</strong>
+            </div>
+            <div>
+              <span>市值</span>
+              <strong id="marketCapValue">0</strong>
+            </div>
+          </div>
+        </header>
+
+        <section class="data-panel data-source-panel" id="dataSourcePanel" aria-label="数据源看板">
+          <div class="section-title">
+            <h2>数据源看板</h2>
+            <span id="zhituStatus">等待检查</span>
+          </div>
+          <div class="data-source-layout">
+            <div class="data-source-status">
+              <div>
+                <span>智兔数服</span>
+                <strong id="zhituStatusMessage">尚未连接</strong>
+              </div>
+              <div>
+                <span>Token</span>
+                <strong id="zhituConfigured">--</strong>
+              </div>
+              <div>
+                <span>连通性</span>
+                <strong id="zhituReachable">--</strong>
+              </div>
+              <div>
+                <span>检查时间</span>
+                <strong id="zhituCheckedAt">--</strong>
+              </div>
+            </div>
+            <div class="data-source-stocks">
+              <div class="source-tools">
+                <input id="zhituStockSearch" type="search" placeholder="搜索 A 股代码、名称或交易所" />
+                <button id="zhituStockRefresh" type="button">刷新</button>
+              </div>
+              <p id="zhituStockStatus" class="source-status-text">等待加载沪深 A 股列表</p>
+              <div id="zhituStockResults" class="source-results" aria-live="polite"></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="data-panel backtest-panel" id="backtestPanel" aria-label="量化回测">
+          <div class="section-title">
+            <h2>量化回测</h2>
+            <span id="backtestStatus">等待参数</span>
+          </div>
+          <form class="backtest-form" id="backtestForm">
+            <label>
+              <span>股票代码</span>
+              <input id="backtestSymbol" name="symbol" value="600519" autocomplete="off" />
+            </label>
+            <label>
+              <span>市场</span>
+              <select id="backtestMarket" name="market">
+                <option value="CN">A股</option>
+                <option value="HK">港股</option>
+                <option value="US">美股</option>
+              </select>
+            </label>
+            <label>
+              <span>开始日期</span>
+              <input id="backtestStart" name="startDate" type="date" value="2024-01-01" />
+            </label>
+            <label>
+              <span>结束日期</span>
+              <input id="backtestEnd" name="endDate" type="date" value="2026-05-31" />
+            </label>
+            <label>
+              <span>初始资金</span>
+              <input id="backtestCash" name="initialCash" type="number" min="1000" step="1000" value="100000" />
+            </label>
+            <label>
+              <span>短均线</span>
+              <input id="backtestShort" name="shortWindow" type="number" min="1" step="1" value="20" />
+            </label>
+            <label>
+              <span>长均线</span>
+              <input id="backtestLong" name="longWindow" type="number" min="2" step="1" value="60" />
+            </label>
+            <label>
+              <span>基准</span>
+              <input id="backtestBenchmark" name="benchmarkSymbol" value="000300" autocomplete="off" />
+            </label>
+            <label>
+              <span>佣金率</span>
+              <input id="backtestCommission" name="commissionRate" type="number" min="0" max="0.1" step="0.0001" value="0.0003" />
+            </label>
+            <label>
+              <span>滑点率</span>
+              <input id="backtestSlippage" name="slippageRate" type="number" min="0" max="0.1" step="0.0001" value="0.001" />
+            </label>
+            <label>
+              <span>策略</span>
+              <select id="backtestStrategy" name="strategyType">
+                <option value="moving_average">双均线</option>
+              </select>
+            </label>
+            <button class="primary-action" id="backtestRun" type="submit">开始回测</button>
+          </form>
+          <div class="backtest-summary" id="backtestSummary"></div>
+          <div class="backtest-chart-grid">
+            <div>
+              <div class="table-title">资产曲线 / 基准</div>
+              <canvas id="backtestEquityChart" height="230" aria-label="回测资产曲线"></canvas>
+            </div>
+            <div>
+              <div class="table-title">回撤曲线</div>
+              <canvas id="backtestDrawdownChart" height="230" aria-label="回测回撤曲线"></canvas>
+            </div>
+          </div>
+          <div class="backtest-table-grid">
+            <div class="table-box">
+              <div class="table-title">交易记录</div>
+              <div class="table-scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>日期</th>
+                      <th>方向</th>
+                      <th>价格</th>
+                      <th>数量</th>
+                      <th>资金</th>
+                    </tr>
+                  </thead>
+                  <tbody id="backtestTrades">
+                    <tr><td colspan="5">等待回测结果</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <div class="table-box">
+              <div class="table-title">每日资产</div>
+              <div class="table-scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>日期</th>
+                      <th>现金</th>
+                      <th>持仓</th>
+                      <th>收盘</th>
+                      <th>总资产</th>
+                    </tr>
+                  </thead>
+                  <tbody id="backtestPositions">
+                    <tr><td colspan="5">等待回测结果</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="chart-panel">
+          <div class="panel-toolbar">
+            <div class="range-tabs" aria-label="K线周期">
+              <button class="active" data-range="30">30D</button>
+              <button data-range="60">60D</button>
+              <button data-range="120">120D</button>
+            </div>
+            <span class="chart-source" id="chartSource">加载真实日线前为演示走势</span>
+            <div class="indicator-switches">
+              <label><input type="checkbox" value="ma" checked /> MA</label>
+              <label><input type="checkbox" value="boll" checked /> Boll</label>
+              <label><input type="checkbox" value="macd" checked /> MACD</label>
+              <label><input type="checkbox" value="rsi" checked /> RSI</label>
+            </div>
+          </div>
+          <canvas id="priceChart" height="360" aria-label="K线和技术指标图"></canvas>
+          <canvas id="volumeChart" height="120" aria-label="成交量图"></canvas>
+        </section>
+
+        <section class="bottom-grid">
+          <section class="data-panel">
+            <div class="section-title">
+              <h2>技术指标</h2>
+              <span id="signalText">趋势观察</span>
+            </div>
+            <div class="metric-grid" id="indicatorGrid"></div>
+          </section>
+
+          <section class="data-panel">
+            <div class="section-title">
+              <h2>财务摘要</h2>
+              <span>TTM / 最近财年</span>
+            </div>
+            <div class="metric-grid" id="financialGrid"></div>
+          </section>
+
+          <section class="data-panel strategy-panel">
+            <div class="section-title">
+              <h2>选股策略</h2>
+              <span id="strategyStatus">已就绪</span>
+            </div>
+            <label>
+              <span>最低涨幅</span>
+              <input id="minChange" type="range" min="-5" max="8" value="1" step="0.5" />
+              <b id="minChangeValue">1%</b>
+            </label>
+            <label>
+              <span>RSI 上限</span>
+              <input id="maxRsi" type="range" min="45" max="85" value="70" step="1" />
+              <b id="maxRsiValue">70</b>
+            </label>
+            <button class="primary-action" id="runStrategy">运行筛选</button>
+            <div id="strategyResults" class="strategy-results"></div>
+          </section>
+
+          <section class="data-panel">
+            <div class="section-title">
+              <h2>新闻 / 公告</h2>
+              <span>可接网页抓取</span>
+            </div>
+            <div class="news-list" id="newsList"></div>
+          </section>
+        </section>
+
+        <section class="analysis-grid">
+          <section class="data-panel ai-panel">
+            <div class="section-title">
+              <h2>AI 智能评级</h2>
+              <span id="aiScore">评分 --</span>
+            </div>
+            <div class="rating-strip" aria-label="买入和卖出评级">
+              <div class="rating-card buy-rating">
+                <span>买入评级</span>
+                <strong id="buyRating">--</strong>
+              </div>
+              <div class="rating-card sell-rating">
+                <span>卖出评级</span>
+                <strong id="sellRating">--</strong>
+              </div>
+              <div class="rating-card confidence-rating">
+                <span>置信度</span>
+                <strong id="ratingConfidence">--</strong>
+              </div>
+            </div>
+            <div class="trade-signal" id="tradeSignal">分析信号：等待真实行情</div>
+            <div class="analysis-summary" id="aiSummary"></div>
+            <div class="insight-list" id="aiInsights"></div>
+            <p class="analysis-note" id="analysisSource">基于真实行情生成，仅供研究参考。</p>
+          </section>
+
+          <section class="data-panel alert-panel">
+            <div class="section-title">
+              <h2>股票告警</h2>
+              <span id="alertStatus">未触发</span>
+            </div>
+            <label>
+              <span>目标价</span>
+              <input id="alertPrice" type="number" min="0" step="0.01" />
+            </label>
+            <label>
+              <span>涨跌幅</span>
+              <input id="alertChange" type="number" min="0" step="0.1" value="3" />
+              <b>%</b>
+            </label>
+            <label>
+              <span>放量倍数</span>
+              <input id="alertVolume" type="number" min="1" step="0.1" value="1.6" />
+              <b>x</b>
+            </label>
+            <div class="insight-list" id="alertList"></div>
+          </section>
+
+          <section class="data-panel anomaly-panel">
+            <div class="section-title">
+              <h2>异常检测</h2>
+              <span id="anomalyStatus">扫描中</span>
+            </div>
+            <div class="insight-list" id="anomalyList"></div>
+          </section>
+
+          <section class="data-panel hot-panel">
+            <div class="section-title">
+              <h2>热门方向选股</h2>
+              <span id="hotStatus">主题轮动</span>
+            </div>
+            <div class="theme-tabs" id="themeTabs" aria-label="热门方向">
+              <button class="active" data-theme="ai">AI 算力</button>
+              <button data-theme="ev">新能源</button>
+              <button data-theme="finance">金融</button>
+              <button data-theme="consumer">消费</button>
+            </div>
+            <div class="strategy-results" id="hotResults"></div>
+          </section>
+        </section>
+      </main>
+    </div>
+
+    <script src="./config.js"></script>
+    <script src="./app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,2 @@
+"""StockT FastAPI backend package."""
+
